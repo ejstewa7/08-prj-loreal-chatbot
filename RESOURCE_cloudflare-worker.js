@@ -14,12 +14,34 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    const apiKey = env.OPENAI_API_KEY; // Make sure to name your secret OPENAI_API_KEY in the Cloudflare Workers dashboard
+    const apiKey = env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return new Response(
+        JSON.stringify({ error: { message: 'Worker secret OPENAI_API_KEY is not configured.' } }),
+        { status: 500, headers: corsHeaders }
+      );
+    }
+
     const apiUrl = 'https://api.openai.com/v1/chat/completions';
-    const userInput = await request.json();
+    let userInput;
+    try {
+      userInput = await request.json();
+    } catch {
+      return new Response(
+        JSON.stringify({ error: { message: 'Request body must be valid JSON.' } }),
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    if (!userInput || !Array.isArray(userInput.messages) || userInput.messages.length === 0) {
+      return new Response(
+        JSON.stringify({ error: { message: 'Request must include a messages array.' } }),
+        { status: 400, headers: corsHeaders }
+      );
+    }
 
     const requestBody = {
-      model: 'gpt-4o',
+      model: 'gpt-4.1',
       messages: userInput.messages,
       max_completion_tokens: 300,
     };
@@ -35,6 +57,9 @@ export default {
 
     const data = await response.json();
 
-    return new Response(JSON.stringify(data), { headers: corsHeaders });
+    return new Response(JSON.stringify(data), {
+      status: response.status,
+      headers: corsHeaders
+    });
   }
 };
